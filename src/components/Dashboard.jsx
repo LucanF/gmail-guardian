@@ -12,6 +12,7 @@ import QuickClean from './QuickClean.jsx';
 import Activity from './Activity.jsx';
 import Organize from './Organize.jsx';
 import JobModal from './JobModal.jsx';
+import ThemeSwitch from './ThemeSwitch.jsx';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -272,6 +273,7 @@ export default function Dashboard() {
           ))}
         </nav>
         <div className="user-box">
+          <ThemeSwitch />
           {user.photoURL ? (
             <img src={user.photoURL} alt="" className="avatar" referrerPolicy="no-referrer" />
           ) : (

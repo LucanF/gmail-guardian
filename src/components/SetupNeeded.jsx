@@ -1,12 +1,16 @@
 import Logo from './Logo.jsx';
+import ThemeSwitch from './ThemeSwitch.jsx';
 
 export default function SetupNeeded() {
   return (
     <main className="center-screen">
       <div className="panel setup-card">
-        <div className="brand-row">
-          <Logo size={32} />
-          <span className="brand-name">Gmail Guardian</span>
+        <div className="setup-head">
+          <div className="brand-row">
+            <Logo size={32} />
+            <span className="brand-name">Gmail Guardian</span>
+          </div>
+          <ThemeSwitch />
         </div>
         <h1>Firebase isn’t configured yet</h1>
         <p>

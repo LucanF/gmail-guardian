@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { describeAuthError, useAuth } from '../auth.jsx';
 import Logo from './Logo.jsx';
+import ThemeSwitch from './ThemeSwitch.jsx';
 
 const FEATURES = [
   ['Find every newsletter', 'Scans your mail headers and ranks senders by how much they send you.'],
@@ -62,6 +63,7 @@ export default function Login({ reconnect = false }) {
       </section>
 
       <main className="login-panel">
+        <ThemeSwitch className="login-theme" />
         <div className="login-card">
           {reconnect ? (
             <>

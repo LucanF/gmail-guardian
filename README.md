@@ -23,6 +23,7 @@ It is a static React + Vite single-page app with **no backend**. Google sign-in 
 - **Quick clean**: empty Spam, trash Promotions/Social older than 30 days, archive stale Updates, mark Promotions read, remove large old attachments, or run any Gmail search. **Empty Trash** deletes permanently, so it needs one extra Google permission and asks you to type `DELETE` first.
 - **Organize**: give a sender its own folder. The app creates a coloured Gmail label, moves existing emails into it, and adds a Gmail filter so new emails are sorted automatically. It also suggests the senders that crowd your inbox the most.
 - **Activity**: a log of every change, with **Undo** for recent actions.
+- **Light and dark themes**: follows your device by default; the System / Light / Dark switch in the top bar (and on the sign-in page) remembers your choice in this browser.
 
 | Overview | Quick clean |
 | --- | --- |

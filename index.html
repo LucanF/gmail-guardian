@@ -7,7 +7,17 @@
     <title>Gmail Guardian: clean up your inbox</title>
     <meta name="description" content="Clean up Gmail from your browser: unsubscribe from newsletters, empty Spam and clear old Promotions." />
     <meta name="theme-color" content="#f2f3ef" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved theme before the first paint, so there is no flash.
+      (function () {
+        var pref = null;
+        try { pref = localStorage.getItem('gg.theme'); } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#121917' : '#f2f3ef');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
