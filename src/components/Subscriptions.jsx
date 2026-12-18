@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { scanSenders } from '../lib/scanner.js';
 import {
   METHOD_LABELS,
@@ -12,10 +12,10 @@ import { GmailAuthError, GmailScopeError } from '../lib/gmail.js';
 import { fmtDate, fmtNumber, plural } from '../lib/format.js';
 
 const SCOPES = [
-  { id: 'year', label: 'All mail · last 12 months', q: 'newer_than:1y -in:sent -in:drafts -in:chats' },
+  { id: 'year', label: 'All mail, last 12 months', q: 'newer_than:1y -in:sent -in:drafts -in:chats' },
   { id: 'promos', label: 'Promotions tab', q: 'category:promotions' },
   { id: 'inbox', label: 'Inbox only', q: 'in:inbox' },
-  { id: 'all', label: 'All mail · any date', q: '-in:sent -in:drafts -in:chats' },
+  { id: 'all', label: 'All mail, any date', q: '-in:sent -in:drafts -in:chats' },
 ];
 const SIZES = [250, 500, 1000, 2000, 5000];
 
@@ -41,6 +41,17 @@ export default function Subscriptions({ ctx }) {
   const abortRef = useRef(null);
 
   const scope = SCOPES.find((s) => s.id === scopeId);
+
+  // Arriving from the Overview (e.g. the Inbox figure): pick that scope and focus the scan button.
+  const startRef = useRef(null);
+  const focus = ctx.focus?.tab === 'subscriptions' ? ctx.focus : null;
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.scope && !progress) setScopeId(focus.scope);
+    window.scrollTo({ top: 0 });
+    startRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.key]);
 
   async function startScan() {
     const ctrl = new AbortController();
@@ -453,7 +464,7 @@ export default function Subscriptions({ ctx }) {
         </div>
       </section>
 
-      <section className="card scan-bar">
+      <section className="panel scan-bar">
         <label className="field">
           <span>Look in</span>
           <select value={scopeId} onChange={(e) => setScopeId(e.target.value)} disabled={!!progress}>
@@ -479,7 +490,7 @@ export default function Subscriptions({ ctx }) {
             Cancel
           </button>
         ) : (
-          <button className="btn btn-primary" onClick={startScan}>
+          <button className="btn btn-primary" onClick={startScan} ref={startRef}>
             {result ? 'Scan again' : 'Start scan'}
           </button>
         )}
@@ -506,7 +517,7 @@ export default function Subscriptions({ ctx }) {
         const ignoring = Object.entries(verify).filter(([, v]) => v.still && !v.blocked);
         if (!ignoring.length) return null;
         return (
-          <section className="card notice notice-danger">
+          <section className="panel notice notice-danger">
             <h3>{plural(ignoring.length, 'sender')} kept emailing you after you unsubscribed</h3>
             <p className="muted small">
               Some senders ignore unsubscribe requests. Blocking them creates a Gmail filter that sends their
@@ -518,7 +529,7 @@ export default function Subscriptions({ ctx }) {
                 return (
                   <li key={email}>
                     <span>
-                      <strong>{s.name}</strong> <span className="muted small">· {plural(v.still, 'email')} since</span>
+                      <strong>{s.name}</strong> <span className="muted small">{plural(v.still, 'email')} since</span>
                     </span>
                     <span className="row-actions">
                       <button className="btn btn-ghost btn-sm" onClick={() => findLinks(s)}>
@@ -537,7 +548,7 @@ export default function Subscriptions({ ctx }) {
       })()}
 
       {manual.length > 0 && (
-        <section className="card notice">
+        <section className="panel notice">
           <div className="notice-head">
             <h3>{plural(manual.length, 'sender')} need you to finish on their website</h3>
             <button className="btn btn-ghost btn-sm" onClick={() => setManual([])}>
@@ -557,7 +568,7 @@ export default function Subscriptions({ ctx }) {
                       rel="noopener noreferrer"
                       onClick={() => markUnsubscribed(s.email, 'link')}
                     >
-                      Open unsubscribe page ↗
+                      Open unsubscribe page
                     </a>
                   )}
                   <button className="btn btn-ghost btn-sm" onClick={() => findLinks(s)}>
@@ -571,19 +582,20 @@ export default function Subscriptions({ ctx }) {
       )}
 
       {!result && !progress && (
-        <div className="empty card">
-          <h3>No scan yet</h3>
-          <p className="muted">Pick where to look and press “Start scan”. 1,000 emails takes about 30 seconds.</p>
+        <div className="empty panel">
+          <h2>No scan yet</h2>
+          <p className="muted">Pick where to look and press Start scan. 1,000 emails take about 30 seconds.</p>
         </div>
       )}
 
       {result && (
-        <section className="card table-card">
+        <section className="panel table-card">
           <div className="table-toolbar">
             <input
               className="search"
               type="search"
-              placeholder="Search senders…"
+              placeholder="Search senders"
+              aria-label="Search senders"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -654,28 +666,28 @@ export default function Subscriptions({ ctx }) {
                           aria-label={`Select ${s.name}`}
                         />
                       </td>
-                      <td>
+                      <td className="col-sender">
                         <div className="sender-name">{s.name}</div>
                         <div className="sender-email">{s.email}</div>
                         {s.subjects[0] && <div className="sender-subject" title={s.subjects.join('\n')}>“{s.subjects[0]}”</div>}
                       </td>
-                      <td className="num strong">{fmtNumber(s.count)}</td>
-                      <td className="num">
+                      <td className="num strong" data-label="Emails">{fmtNumber(s.count)}</td>
+                      <td className="num" data-label="Unread">
                         <span className={`pill ${unreadPct >= 80 ? 'pill-warn' : ''}`}>{unreadPct}%</span>
                       </td>
-                      <td className="nowrap">{fmtDate(s.latest)}</td>
-                      <td>
+                      <td className="nowrap" data-label="Last">{fmtDate(s.latest)}</td>
+                      <td className="col-status">
                         {status === 'still' ? (
                           <span className="pill pill-warn" title={`You unsubscribed on ${new Date(done.at).toLocaleString()}, but they kept emailing you.`}>
-                            ⚠ Still emailing you
+                            Still emailing you
                           </span>
                         ) : status === 'stopped' ? (
                           <span className="pill pill-done" title="No emails from them since the 2-day grace period">
-                            ✓ Stopped
+                            Stopped
                           </span>
                         ) : done ? (
                           <span className="pill pill-waiting" title={`Requested ${new Date(done.at).toLocaleString()}. Senders have up to 2 days to stop.`}>
-                            {done.method === 'link' ? '⏳ Page opened' : '⏳ Requested'} · {fmtDate(done.at)}
+                            {done.method === 'link' ? 'Page opened' : 'Requested'} {fmtDate(done.at)}
                           </span>
                         ) : (
                           <span className={`pill pill-${method}`}>{METHOD_LABELS[method]}</span>
@@ -710,7 +722,9 @@ export default function Subscriptions({ ctx }) {
                               </>
                             )}
                             <details className="menu">
-                              <summary className="btn btn-ghost btn-sm" aria-label="More actions">⋯</summary>
+                              <summary className="btn btn-ghost btn-sm" aria-label={`More actions for ${s.name}`}>
+                                More
+                              </summary>
                               <div className="menu-pop" onClick={(e) => e.currentTarget.parentElement.removeAttribute('open')}>
                                 <button onClick={() => onBlock(s)}>Block: auto-trash future emails</button>
                                 <button onClick={() => ctx.organizeSender(s)}>Move to its own folder…</button>
@@ -719,7 +733,7 @@ export default function Subscriptions({ ctx }) {
                                 <button onClick={() => onArchiveAll(s)}>Archive from inbox</button>
                                 <button onClick={() => onSpam(s)}>Report as spam</button>
                                 <a href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`from:${s.email}`)}`} target="_blank" rel="noreferrer">
-                                  View in Gmail ↗
+                                  View in Gmail
                                 </a>
                               </div>
                             </details>
@@ -747,8 +761,8 @@ export default function Subscriptions({ ctx }) {
       )}
       {picker && (
         <div className="modal-backdrop" onClick={() => setPicker(null)}>
-          <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Unsubscribe from {picker.sender.name}</h3>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="picker-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="picker-title">Unsubscribe from {picker.sender.name}</h3>
             {picker.loading ? (
               <p className="muted">
                 <span className="spinner spinner-sm" /> Looking inside their latest email…
@@ -772,8 +786,8 @@ export default function Subscriptions({ ctx }) {
                         }}
                       >
                         <span className="link-label">
-                          {i === 0 ? '★ ' : ''}
                           {l.label}
+                          {i === 0 && <span className="pill pill-one-click">Most likely</span>}
                         </span>
                         <span className="link-host">{l.host}</span>
                       </a>

@@ -150,6 +150,9 @@ function compileQuery(q, labelsById) {
       case 'larger':
         test = (m) => m.size > parseSize(value);
         break;
+      case 'smaller':
+        test = (m) => m.size < parseSize(value);
+        break;
       case '':
         test = (m) => `${m.from} ${m.subject}`.toLowerCase().includes(term.toLowerCase());
         break;
@@ -228,6 +231,37 @@ export function createDemoGmail() {
     async deleteFilter(id) {
       await wait(150);
       filters.delete(id);
+    },
+
+    /** Same contract as the real client: an (here exact) count of matching messages. */
+    async estimate(q, { includeSpamTrash = false } = {}) {
+      await wait(120);
+      const match = compileQuery(q, userLabels);
+      const wantsSpamTrash = includeSpamTrash || /\bin:(spam|trash)\b/i.test(q || '');
+      let n = 0;
+      for (const m of messages.values()) {
+        if ((wantsSpamTrash || !(m.labels.has('SPAM') || m.labels.has('TRASH'))) && match(m)) n++;
+      }
+      return n;
+    },
+
+    /**
+     * Overview counts as they might have looked on an earlier visit, so the demo can show
+     * "since your last visit" changes. Made up from today's counts with fixed offsets.
+     */
+    previousVisitSnapshot() {
+      const offsets = { INBOX: -38, UNREAD: -21, CATEGORY_PROMOTIONS: -26, CATEGORY_SOCIAL: -9, CATEGORY_UPDATES: 4, SPAM: -11, TRASH: 7 };
+      const values = {};
+      for (const [id, d] of Object.entries(offsets)) values[id] = Math.max(0, countLabel(id).messagesTotal + d);
+      values.unsubs = 0;
+      const old = compileQuery('older_than:30d -is:starred', userLabels);
+      let reclaimable = countLabel('SPAM').messagesTotal + countLabel('TRASH').messagesTotal;
+      for (const m of messages.values()) {
+        const live = !m.labels.has('SPAM') && !m.labels.has('TRASH');
+        if (live && (m.labels.has('CATEGORY_PROMOTIONS') || m.labels.has('CATEGORY_SOCIAL')) && old(m)) reclaimable++;
+      }
+      values.reclaimable = reclaimable - 64;
+      return { at: Date.now() - 3 * DAY, values };
     },
 
     async listIds(q, { max = 500, includeSpamTrash = false, onPage } = {}) {

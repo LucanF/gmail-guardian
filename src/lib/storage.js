@@ -1,4 +1,4 @@
-// Per-user local persistence (unsubscribe history + activity log).
+// Per-user local persistence (unsubscribe history, activity log, rules, last Overview counts).
 // Kept in the browser only; nothing is written to Firebase.
 
 const MAX_ACTIVITY = 60;
@@ -31,6 +31,9 @@ export function createStore(uid) {
     getUnsubs: () => read('unsubs', {}),
     setUnsubs: (map) => write('unsubs', map),
     getRules: () => read('rules', []),
+    // Overview counts from the last visit, used to show what changed since then.
+    getKpiSnapshot: () => read('kpis', null),
+    setKpiSnapshot: (snap) => write('kpis', snap),
     setRules: (list) => write('rules', list),
   };
 }

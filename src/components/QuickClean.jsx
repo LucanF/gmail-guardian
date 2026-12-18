@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fmtNumber, plural } from '../lib/format.js';
 import { GmailScopeError } from '../lib/gmail.js';
 
@@ -17,7 +17,6 @@ const PRESETS = [
     includeSpamTrash: true,
     action: 'trash',
     remove: ['SPAM'],
-    tone: 'spam',
   },
   {
     id: 'promos-old',
@@ -25,7 +24,6 @@ const PRESETS = [
     text: 'Promotions older than 30 days. Starred mail is kept.',
     query: 'category:promotions older_than:30d -is:starred',
     action: 'trash',
-    tone: 'promo',
   },
   {
     id: 'social-old',
@@ -33,7 +31,6 @@ const PRESETS = [
     text: 'Social tab mail older than 30 days. Starred mail is kept.',
     query: 'category:social older_than:30d -is:starred',
     action: 'trash',
-    tone: 'social',
   },
   {
     id: 'updates-archive',
@@ -41,7 +38,6 @@ const PRESETS = [
     text: 'Receipts, statements and notifications older than 90 days leave the inbox but stay searchable.',
     query: 'category:updates older_than:90d in:inbox -is:starred',
     action: 'archive',
-    tone: 'updates',
   },
   {
     id: 'promos-read',
@@ -49,25 +45,48 @@ const PRESETS = [
     text: 'Mark every unread promotional email as read, so your unread count means something again.',
     query: 'category:promotions is:unread',
     action: 'read',
-    tone: 'inbox',
   },
   {
     id: 'big-old',
     title: 'Large old attachments',
-    text: 'Emails over 10 MB and older than 1 year — the fastest way to free up storage. Starred mail is kept.',
+    text: 'Emails over 10 MB and older than 1 year: the fastest way to free up storage. Starred mail is kept.',
     query: 'larger:10M older_than:1y -is:starred',
     action: 'trash',
-    tone: 'trash',
   },
 ];
 
 const MAX_PER_RUN = 10000;
 
-function PresetCard({ preset, ctx }) {
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * When the Overview sends you to a preset: scroll to it, mark it, move keyboard focus to it
+ * and run its Preview so the count is already there.
+ */
+function useArrival(focusKey, rowRef, onArrive) {
+  const [arrived, setArrived] = useState(false);
+  const arrive = useRef(onArrive);
+  arrive.current = onArrive;
+  useEffect(() => {
+    if (!focusKey) return undefined;
+    const el = rowRef.current;
+    el?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    el?.focus({ preventScroll: true });
+    setArrived(true);
+    arrive.current?.();
+    const t = setTimeout(() => setArrived(false), 2400);
+    return () => clearTimeout(t);
+  }, [focusKey, rowRef]);
+  return arrived;
+}
+
+function PresetCard({ preset, ctx, focusKey }) {
   const { gmail, run, confirm, modifyByQuery } = ctx;
   const action = ACTIONS[preset.action];
   const [count, setCount] = useState(null);
   const [state, setState] = useState('idle'); // idle | counting | running
+  const rowRef = useRef(null);
+  const arrived = useArrival(focusKey, rowRef, () => onCount());
 
   async function onCount() {
     setState('counting');
@@ -116,15 +135,24 @@ function PresetCard({ preset, ctx }) {
     setState('idle');
   }
 
+  const titleId = `preset-${preset.id}`;
   return (
-    <div className={`card preset tone-${preset.tone}`}>
-      <div className="preset-head">
-        <h3>{preset.title}</h3>
-        <span className={`pill pill-action-${preset.action}`}>{action.label}</span>
+    <div
+      className={`preset ${arrived ? 'is-arrived' : ''}`}
+      ref={rowRef}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby={titleId}
+    >
+      <div className="preset-main">
+        <div className="preset-head">
+          <h3 id={titleId}>{preset.title}</h3>
+          <span className={`pill pill-action-${preset.action}`}>{action.label}</span>
+        </div>
+        <p className="muted">{preset.text}</p>
       </div>
-      <p className="muted">{preset.text}</p>
       <div className="preset-foot">
-        <span className="preset-count">
+        <span className="preset-count" aria-live="polite">
           {state === 'counting'
             ? 'Counting…'
             : count == null
@@ -150,10 +178,12 @@ function PresetCard({ preset, ctx }) {
   );
 }
 
-function EmptyTrashCard({ ctx }) {
+function EmptyTrashCard({ ctx, focusKey }) {
   const { gmail, run, confirm, logActivity, hasFullAccess, requestFullAccess, dropFullAccess } = ctx;
   const [count, setCount] = useState(null);
   const [state, setState] = useState('idle'); // idle | counting | deleting | granting
+  const rowRef = useRef(null);
+  const arrived = useArrival(focusKey, rowRef, () => onCount());
 
   async function onCount() {
     setState('counting');
@@ -222,19 +252,27 @@ function EmptyTrashCard({ ctx }) {
   }
 
   return (
-    <div className="card preset danger-zone">
-      <div className="preset-head">
-        <h3>Empty Trash</h3>
-        <span className="pill pill-action-trash">Delete forever</span>
+    <div
+      className={`preset danger-zone ${arrived ? 'is-arrived' : ''}`}
+      ref={rowRef}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby="preset-empty-trash"
+    >
+      <div className="preset-main">
+        <div className="preset-head">
+          <h3 id="preset-empty-trash">Empty Trash</h3>
+          <span className="pill pill-danger">Delete forever</span>
+        </div>
+        <p className="muted">
+          Permanently deletes everything in Gmail’s Trash and frees up storage. Unlike the other clean-ups,
+          this <strong>cannot be undone</strong>.
+          {!hasFullAccess &&
+            ' Google requires an extra permission for this. You’ll be asked once per session.'}
+        </p>
       </div>
-      <p className="muted">
-        Permanently deletes everything in Gmail’s Trash and frees up storage. Unlike the other clean-ups,
-        this <strong>cannot be undone</strong>.
-        {!hasFullAccess &&
-          ' Google requires an extra permission for this. You’ll be asked once per session.'}
-      </p>
       <div className="preset-foot">
-        <span className="preset-count">
+        <span className="preset-count" aria-live="polite">
           {state === 'counting'
             ? 'Counting…'
             : count == null
@@ -271,29 +309,36 @@ function CustomClean({ ctx }) {
     text: 'Any Gmail search, e.g. from:linkedin.com older_than:6m',
     query: query.trim(),
     action: actionId,
-    tone: 'inbox',
   };
   return (
-    <div className="card custom-clean">
-      <h3>Custom clean-up</h3>
+    <div className="panel custom-clean">
+      <h2>Custom clean-up</h2>
       <p className="muted">
-        Use any Gmail search operator — <code>from:</code>, <code>subject:</code>, <code>older_than:</code>,{' '}
+        Use any Gmail search operator: <code>from:</code>, <code>subject:</code>, <code>older_than:</code>,{' '}
         <code>has:attachment</code>, <code>larger:</code>…
       </p>
       <div className="custom-row">
-        <input
-          className="search grow"
-          placeholder="e.g. from:noreply@medium.com older_than:3m"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select value={actionId} onChange={(e) => setActionId(e.target.value)}>
+        <label className="field grow">
+          <span>Gmail search</span>
+          <input
+            className="search"
+            placeholder="from:noreply@medium.com older_than:3m"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <label className="field">
+          <span>Then</span>
+          <select value={actionId} onChange={(e) => setActionId(e.target.value)}>
           {Object.entries(ACTIONS).map(([id, a]) => (
             <option key={id} value={id}>
               {a.label}
             </option>
           ))}
-        </select>
+          </select>
+        </label>
       </div>
       {preset.query && <PresetCard key={`${preset.query}|${actionId}`} preset={preset} ctx={ctx} />}
     </div>
@@ -301,6 +346,8 @@ function CustomClean({ ctx }) {
 }
 
 export default function QuickClean({ ctx }) {
+  const f = ctx.focus?.tab === 'clean' ? ctx.focus : null;
+  const keyFor = (id) => (f?.preset === id ? f.key : null);
   return (
     <div className="stack">
       <section className="page-head">
@@ -312,11 +359,11 @@ export default function QuickClean({ ctx }) {
           </p>
         </div>
       </section>
-      <section className="preset-grid">
+      <section className="panel preset-list" aria-label="Clean-ups">
         {PRESETS.map((p) => (
-          <PresetCard key={p.id} preset={p} ctx={ctx} />
+          <PresetCard key={p.id} preset={p} ctx={ctx} focusKey={keyFor(p.id)} />
         ))}
-        <EmptyTrashCard ctx={ctx} />
+        <EmptyTrashCard ctx={ctx} focusKey={keyFor('empty-trash')} />
       </section>
       <CustomClean ctx={ctx} />
     </div>

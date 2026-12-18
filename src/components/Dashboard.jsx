@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { describeAuthError, useAuth } from '../auth.jsx';
 import { createGmail, GmailAuthError } from '../lib/gmail.js';
 import { createStore } from '../lib/storage.js';
@@ -30,6 +30,17 @@ export default function Dashboard() {
   const [confirm, confirmDialog] = useConfirm();
 
   const [tab, setTab] = useState('overview');
+  // Where to land inside a tab when another view sends you there (e.g. a preset in Quick clean).
+  const [focus, setFocus] = useState(null);
+  const goTo = useCallback((next, target) => {
+    setTab(next);
+    setFocus(target ? { ...target, tab: next, key: Date.now() } : null);
+  }, []);
+  const tabsRef = useRef(null);
+  useEffect(() => {
+    // On phones the tab row scrolls sideways: keep the active tab in view.
+    tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
   const [activity, setActivity] = useState(() => store.getActivity());
   const [unsubs, setUnsubs] = useState(() => store.getUnsubs());
   const [statsVersion, setStatsVersion] = useState(0);
@@ -204,9 +215,10 @@ export default function Dashboard() {
     clearOrganizePrefill: () => setOrganizePrefill(null),
     organizeSender: (s) => {
       setOrganizePrefill({ from: s.email, label: s.name, key: Date.now() });
-      setTab('organize');
+      goTo('organize');
     },
     store,
+    uid: user.uid,
     gmail,
     run,
     toast,
@@ -216,14 +228,20 @@ export default function Dashboard() {
     modifyByQuery,
     logActivity,
     statsVersion,
-    goTo: setTab,
+    goTo,
+    focus,
   };
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       {demo && (
         <div className="demo-banner">
-          <strong>Demo mode</strong> · sample mailbox, nothing is sent to Gmail.{' '}
+          <span>
+            <strong>Demo mode.</strong> A made-up mailbox; nothing is sent to Gmail.
+          </span>
           <button className="btn-inline" onClick={logout}>
             Exit demo
           </button>
@@ -234,17 +252,22 @@ export default function Dashboard() {
           <Logo />
           <span className="brand-name">Gmail Guardian</span>
         </div>
-        <nav className="tabs" role="tablist">
+        <nav className="tabs" role="tablist" aria-label="Sections" ref={tabsRef}>
           {TABS.map(([id, label]) => (
             <button
               key={id}
               role="tab"
               aria-selected={tab === id}
               className={`tab ${tab === id ? 'active' : ''}`}
-              onClick={() => setTab(id)}
+              onClick={() => goTo(id)}
             >
               {label}
-              {id === 'activity' && activity.length > 0 && <span className="tab-badge">{activity.length}</span>}
+              {id === 'activity' && activity.length > 0 && (
+                <span className="tab-badge">
+                  {activity.length}
+                  <span className="sr-only"> changes</span>
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -252,7 +275,9 @@ export default function Dashboard() {
           {user.photoURL ? (
             <img src={user.photoURL} alt="" className="avatar" referrerPolicy="no-referrer" />
           ) : (
-            <div className="avatar avatar-fallback">{(user.email || '?')[0].toUpperCase()}</div>
+            <div className="avatar avatar-fallback" aria-hidden="true">
+              {(user.email || '?')[0].toUpperCase()}
+            </div>
           )}
           <span className="user-email">{user.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={logout}>
@@ -261,7 +286,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="content">
+      <main className="content" id="main" tabIndex={-1}>
         {tab === 'overview' && <Overview ctx={ctx} />}
         {/* Subscriptions stays mounted so scan results survive tab switches */}
         <div hidden={tab !== 'subscriptions'}>
@@ -273,10 +298,12 @@ export default function Dashboard() {
       </main>
 
       <footer className="footer">
-        Runs entirely in your browser · Cleaned mail goes to Gmail Trash (kept 30 days) ·{' '}
-        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">
-          Revoke access
-        </a>
+        <p>
+          Runs entirely in your browser. Cleaned mail waits in Gmail’s Trash for 30 days.{' '}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">
+            Revoke access
+          </a>
+        </p>
       </footer>
 
       {confirmDialog}

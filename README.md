@@ -12,7 +12,7 @@ It is a static React + Vite single-page app with **no backend**. Google sign-in 
 
 ## Features
 
-- **Overview**: Inbox, Promotions, Social, Updates, Spam and Trash counts at a glance.
+- **Overview**: Inbox, Unread, Promotions, Social, Updates, Spam and Trash counts at a glance. Each figure opens the place to act on it (Spam opens the Empty Spam sweep, Inbox opens a scan of your inbox, and so on), shows the change since your last visit (stored in this browser only), and a **You could clear** panel estimates how much Spam, Trash and month-old Promotions/Social mail a clean-up would remove. Counts marked ≈ are Gmail's own search estimates. The storage figure is a floor: Gmail has no size total for a search, so it counts only emails over 1 MB.
 - **Subscriptions**: scans recent mail headers, groups them by sender, ranks senders by volume and unread rate, and unsubscribes:
   - **1-click** (RFC 8058 `List-Unsubscribe-Post`): fully automatic.
   - **Email** (`mailto:` unsubscribe): sends the unsubscribe email from the user's Gmail.
@@ -38,6 +38,12 @@ It is a static React + Vite single-page app with **no backend**. Google sign-in 
 ## Tech stack
 
 React 19, Vite, Firebase Authentication (Google provider), Gmail REST API, plain CSS. Firebase Hosting for deployment.
+
+## Design and credits
+
+The interface follows the design method of [Darkroom](https://github.com/alexandruiftimi-ns/darkroom) by Alexandru Iftimi (MIT licence): colours named by job with one action accent, a single spacing scale, hairline rules instead of shadows and card stripes, sentence-case labels, tabular figures, skeletons while data loads, and state-only motion with a reduced-motion path. No Darkroom code or assets are included.
+
+Fonts are self-hosted from npm (no Google Fonts requests): [Public Sans](https://github.com/uswds/public-sans) and [Source Serif 4](https://github.com/adobe-fonts/source-serif), both under the SIL Open Font License 1.1, via `@fontsource-variable`.
 
 ## Run it locally
 

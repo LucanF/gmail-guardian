@@ -2,16 +2,16 @@ import Logo from './Logo.jsx';
 
 export default function SetupNeeded() {
   return (
-    <div className="center-screen">
-      <div className="card setup-card">
+    <main className="center-screen">
+      <div className="panel setup-card">
         <div className="brand-row">
-          <Logo size={36} />
-          <h1>Gmail Guardian</h1>
+          <Logo size={32} />
+          <span className="brand-name">Gmail Guardian</span>
         </div>
-        <h2>Firebase isn’t configured yet</h2>
+        <h1>Firebase isn’t configured yet</h1>
         <p>
-          Copy <code>.env.example</code> to <code>.env.local</code>, paste your Firebase web-app
-          config values, then restart <code>npm run dev</code>.
+          Copy <code>.env.example</code> to <code>.env.local</code>, paste your Firebase web-app config
+          values, then restart <code>npm run dev</code>.
         </p>
         <pre className="code-block">{`VITE_FIREBASE_API_KEY=...
 VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
@@ -22,6 +22,6 @@ VITE_FIREBASE_APP_ID=...`}</pre>
           <a href="?demo">Open the demo with a sample mailbox</a>.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

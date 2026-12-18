@@ -25,17 +25,19 @@ export default function Activity({ activity, onUndo, onClear }) {
       </section>
 
       {activity.length === 0 ? (
-        <div className="empty card">
-          <h3>Nothing yet</h3>
-          <p className="muted">Actions you take will show up here.</p>
+        <div className="empty panel">
+          <h2>Nothing changed yet</h2>
+          <p className="muted">Each clean-up, unsubscribe and folder rule is listed here, and the recent ones can be undone.</p>
         </div>
       ) : (
-        <ul className="card activity-list">
+        <ul className="panel activity-list">
           {activity.map((e) => (
             <li key={e.id} className={e.undone ? 'undone' : ''}>
               <div>
                 <div className="activity-desc">{e.description}</div>
-                <div className="muted small">{fmtRelative(e.at)}</div>
+                <div className="muted small">
+                  <time dateTime={new Date(e.at).toISOString()}>{fmtRelative(e.at)}</time>
+                </div>
               </div>
               {e.undone ? (
                 <span className="pill pill-muted">Undone</span>

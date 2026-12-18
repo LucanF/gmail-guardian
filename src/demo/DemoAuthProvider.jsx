@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { AuthContext } from '../auth.jsx';
 import { createDemoGmail } from './demoGmail.js';
+import { createStore } from '../lib/storage.js';
 
 const DEMO_USER = { uid: 'demo', email: 'demo@example.com', photoURL: null };
 
@@ -23,7 +24,10 @@ function resetDemoStorage() {
 export function DemoAuthProvider({ children }) {
   const [gmail] = useState(() => {
     resetDemoStorage();
-    return createDemoGmail();
+    const demoGmail = createDemoGmail();
+    // Pretend there was an earlier visit, so the Overview can show what changed since.
+    createStore(DEMO_USER.uid).setKpiSnapshot(demoGmail.previousVisitSnapshot());
+    return demoGmail;
   });
   const [grantedExtras, setGrantedExtras] = useState([]);
 

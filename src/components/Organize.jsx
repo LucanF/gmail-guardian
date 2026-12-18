@@ -199,8 +199,8 @@ export default function Organize({ ctx }) {
         </div>
       </section>
 
-      <form className="card organize-form" onSubmit={onCreate} ref={formRef}>
-        <h3>New folder rule</h3>
+      <form className="panel organize-form" onSubmit={onCreate} ref={formRef}>
+        <h2>New folder rule</h2>
         <div className="form-grid">
           <label className="field">
             <span>Emails from</span>
@@ -224,8 +224,8 @@ export default function Organize({ ctx }) {
           </label>
         </div>
 
-        <div className="field">
-          <span>Colour</span>
+        <div className="field" role="group" aria-labelledby="colour-label">
+          <span id="colour-label">Colour</span>
           <div className="swatches">
             {COLORS.map((c) => (
               <button
@@ -235,6 +235,7 @@ export default function Organize({ ctx }) {
                 style={{ background: c }}
                 onClick={() => set({ color: c })}
                 aria-label={`Colour ${c}`}
+                aria-pressed={form.color === c}
               />
             ))}
           </div>
@@ -269,10 +270,10 @@ export default function Organize({ ctx }) {
         </div>
       </form>
 
-      <section className="card">
+      <section className="panel">
         <div className="notice-head">
           <div>
-            <h3>Suggestions</h3>
+            <h2>Suggestions</h2>
             <p className="muted small">Senders that fill your inbox the most (from your latest 500 inbox emails).</p>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={onSuggest} disabled={suggesting}>
@@ -299,8 +300,8 @@ export default function Organize({ ctx }) {
       </section>
 
       {rules.length > 0 && (
-        <section className="card">
-          <h3>Sorting rules</h3>
+        <section className="panel">
+          <h2>Sorting rules</h2>
           <ul className="rule-list">
             {rules.map((r) => (
               <li key={r.id}>
@@ -309,9 +310,13 @@ export default function Organize({ ctx }) {
                     <strong>{r.from}</strong> → “{r.labelName}”
                   </div>
                   <div className="muted small">
-                    {r.skipInbox ? 'Skips the inbox' : 'Also stays in inbox'}
-                    {r.markRead ? ' · marked read' : ''}
-                    {r.filterId ? ' · new emails sorted automatically' : ' · existing emails only'}
+                    {[
+                      r.skipInbox ? 'Skips the inbox' : 'Also stays in inbox',
+                      r.markRead ? 'marked read' : null,
+                      r.filterId ? 'new emails sorted automatically' : 'existing emails only',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={() => onRemoveRule(r)}>
@@ -323,15 +328,21 @@ export default function Organize({ ctx }) {
         </section>
       )}
 
-      <section className="card">
+      <section className="panel">
         <div className="notice-head">
-          <h3>Your folders</h3>
+          <h2>Your folders</h2>
           <button className="btn btn-ghost btn-sm" onClick={loadFolders}>
             Refresh
           </button>
         </div>
         {!folders ? (
-          <p className="muted">Loading…</p>
+          <ul className="folder-list" aria-busy="true" aria-label="Loading folders">
+            {[0, 1, 2].map((i) => (
+              <li key={i} aria-hidden="true">
+                <span className="sk sk-line" />
+              </li>
+            ))}
+          </ul>
         ) : folders.length === 0 ? (
           <p className="muted">You don’t have any labels yet. Create one above.</p>
         ) : (
@@ -342,10 +353,10 @@ export default function Organize({ ctx }) {
                 <span className="folder-name">{l.name}</span>
                 <span className="muted small">
                   {fmtNumber(l.messagesTotal)} emails
-                  {l.messagesUnread ? ` · ${fmtNumber(l.messagesUnread)} unread` : ''}
+                  {l.messagesUnread ? `, ${fmtNumber(l.messagesUnread)} unread` : ''}
                 </span>
                 <a href={gmailLabelUrl(l.name)} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
-                  Open in Gmail ↗
+                  Open in Gmail
                 </a>
               </li>
             ))}
@@ -353,8 +364,8 @@ export default function Organize({ ctx }) {
         )}
       </section>
 
-      <section className="card tip">
-        <h3>Tip: show a folder as its own inbox section</h3>
+      <section className="panel tip">
+        <h2>Show a folder as its own inbox section</h2>
         <p className="muted">
           Folders appear in Gmail’s left sidebar. To also see one as a separate box on your Gmail home page,
           open Gmail → ⚙ Settings → <em>See all settings</em> → <em>Inbox</em> → Inbox type:{' '}

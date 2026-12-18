@@ -5,7 +5,7 @@ export default function Logo({ size = 28 }) {
       <path
         d="m21 32 8 8 15-16"
         fill="none"
-        stroke="#fff"
+        stroke="var(--on-accent)"
         strokeWidth="6"
         strokeLinecap="round"
         strokeLinejoin="round"

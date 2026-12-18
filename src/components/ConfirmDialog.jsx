@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Promise-based confirm dialog: `if (await confirm({...})) { ... }` */
 export function useConfirm() {
@@ -22,11 +22,21 @@ export function useConfirm() {
     setState(null);
   };
 
+  // Escape cancels, like clicking outside.
+  useEffect(() => {
+    if (!state) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') close(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const dialog = state ? (
     <div className="modal-backdrop" onClick={() => close(false)}>
       <div
-        className="modal"
-        role="dialog"
+        className={`modal ${state.danger ? 'modal-danger' : ''}`}
+        role={state.danger ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby="confirm-title"
         onClick={(e) => e.stopPropagation()}
@@ -44,6 +54,7 @@ export function useConfirm() {
               onChange={(e) => setTyped(e.target.value)}
               autoFocus
               autoComplete="off"
+              spellCheck={false}
             />
           </label>
         )}

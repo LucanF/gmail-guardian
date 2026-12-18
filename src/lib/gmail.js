@@ -104,6 +104,17 @@ export function createGmail(getToken) {
       request('/settings/filters', { method: 'POST', body: { criteria, action } }),
     deleteFilter: (id) => request(`/settings/filters/${id}`, { method: 'DELETE' }),
 
+    /**
+     * Gmail's own estimate of how many messages match a search (resultSizeEstimate).
+     * One cheap call; the number is approximate for large results.
+     */
+    async estimate(q, { includeSpamTrash = false } = {}) {
+      const r = await request('/messages', {
+        query: { q, maxResults: 1, includeSpamTrash: includeSpamTrash || undefined, fields: 'resultSizeEstimate' },
+      });
+      return r?.resultSizeEstimate ?? 0;
+    },
+
     /** Lists message ids for a Gmail search query, following pages up to `max`. */
     async listIds(q, { max = 500, includeSpamTrash = false, onPage } = {}) {
       const ids = [];

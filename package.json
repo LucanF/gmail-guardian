@@ -10,6 +10,8 @@
     "deploy": "npm run build && firebase deploy --only hosting"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "firebase": "^13.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

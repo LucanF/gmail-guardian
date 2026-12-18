@@ -18,3 +18,16 @@ export function fmtRelative(ms) {
 }
 
 export const plural = (n, word) => `${fmtNumber(n)} ${word}${n === 1 ? '' : 's'}`;
+
+/** 1536 -> "1.5 KB". Uses 1024 steps, like Gmail's own size search (larger:10M). */
+export function fmtBytes(n) {
+  if (!n) return '0 MB';
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')} ${units[i]}`;
+}

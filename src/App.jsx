@@ -7,8 +7,8 @@ export default function App() {
 
   if (user === undefined) {
     return (
-      <div className="center-screen">
-        <div className="spinner" aria-label="Loading" />
+      <div className="center-screen" aria-busy="true">
+        <div className="spinner" role="status" aria-label="Loading" />
       </div>
     );
   }

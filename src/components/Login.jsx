@@ -41,40 +41,42 @@ export default function Login({ reconnect = false }) {
     <div className="login">
       <section className="login-hero">
         <div className="brand-row">
-          <Logo size={40} />
+          <Logo size={36} />
           <span className="brand-name">Gmail Guardian</span>
         </div>
-        <h1>Take back your inbox.</h1>
-        <p className="lead">
-          Unsubscribe from newsletters you never read, sweep out spam and clear years of promotions —
-          in minutes, not weekends.
-        </p>
-        <ul className="feature-list">
+        <div className="login-copy">
+          <h1>Take back your inbox.</h1>
+          <p className="lead">
+            Unsubscribe from newsletters you never read, sweep out spam and clear years of promotions, in
+            minutes rather than weekends.
+          </p>
+        </div>
+        <dl className="feature-list">
           {FEATURES.map(([title, text]) => (
-            <li key={title}>
-              <strong>{title}</strong>
-              <span>{text}</span>
-            </li>
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
 
-      <section className="login-panel">
-        <div className="card login-card">
+      <main className="login-panel">
+        <div className="login-card">
           {reconnect ? (
             <>
               <h2>Reconnect Gmail</h2>
               <p className="muted">
                 Signed in as <strong>{user?.email}</strong>. For your security Google’s Gmail access
-                lasts one hour — reconnect to keep cleaning.
+                lasts one hour. Reconnect to keep cleaning.
               </p>
             </>
           ) : (
             <>
               <h2>Sign in</h2>
               <p className="muted">
-                Use the Google account whose Gmail you want to clean. You’ll be asked to allow the
-                app to manage your email.
+                Use the Google account whose Gmail you want to clean. Google will ask you to let the app
+                manage your email.
               </p>
             </>
           )}
@@ -84,7 +86,11 @@ export default function Login({ reconnect = false }) {
             {busy ? 'Waiting for Google…' : reconnect ? 'Reconnect with Google' : 'Continue with Google'}
           </button>
 
-          {error && <p className="error-text">{error}</p>}
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
 
           {reconnect && (
             <button className="btn btn-link" onClick={logout}>
@@ -100,14 +106,14 @@ export default function Login({ reconnect = false }) {
 
           <p className="fine-print">
             Cleaned mail goes to Gmail’s Trash, where it stays for 30 days. Nothing is deleted forever
-            unless you choose “Empty Trash” and confirm it. You can revoke access any time at{' '}
+            unless you choose Empty Trash and confirm it. You can revoke access any time at{' '}
             <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">
               myaccount.google.com/permissions
             </a>
             .
           </p>
         </div>
-      </section>
+      </main>
     </div>
   );
 }
