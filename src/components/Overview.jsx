@@ -1,20 +1,53 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fmtBytes, fmtNumber, fmtRelative, plural } from '../lib/format.js';
-import { estimateReclaimable, kpiBaseline, kpiDelta, saveKpis } from '../lib/kpis.js';
+import { COUNT_CAP, estimateReclaimable, inboxCategoryCounts, kpiBaseline, kpiDelta, saveKpis } from '../lib/kpis.js';
 
-const LABELS = ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'SPAM', 'TRASH'];
+// Gmail's sidebar and tabs count conversations, not single emails, so the cards do too.
+// CATEGORY_PURCHASES is not in Google's documented label list; it is asked for and the card only
+// appears when this account's Gmail returns it.
+const LABELS = ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_PURCHASES', 'SPAM', 'TRASH'];
+const OPTIONAL = new Set(['CATEGORY_PURCHASES']);
+const CATEGORIES = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES'];
 
-const unreadOf = (l) => (l.messagesUnread ? `${fmtNumber(l.messagesUnread)} unread` : 'All read');
+const unreadText = (unread, total) => (!total ? 'Empty' : unread ? `${fmtNumber(unread)} unread` : 'All read');
+const countText = ({ count, capped }) => `${fmtNumber(count)}${capped ? '+' : ''}`;
 
-// Each figure opens the place where you can act on it.
+/** A category card: the Inbox tab's conversations, with the all-mail figure beside it. */
+function categoryFigure(l, inbox) {
+  if (!inbox) {
+    // The Inbox searches failed: fall back to the label's own figure, and say what it counts.
+    return { value: l.threadsTotal, sub: `${unreadText(l.threadsUnread, l.threadsTotal)} · all mail, archived included` };
+  }
+  const { total, unread } = inbox;
+  const unreadPart = !total.count ? 'None in Inbox' : unread.count ? `${countText(unread)} unread` : 'All read';
+  return { value: total.count, display: countText(total), sub: `${unreadPart} · ${fmtNumber(l.threadsTotal)} in all mail` };
+}
+
+// Each figure opens the place where you can act on it. `scoped` cards wait for Inbox searches.
 const KPIS = [
-  { id: 'INBOX', label: 'Inbox', sub: unreadOf, action: 'See who fills it', go: ['subscriptions', { scope: 'inbox' }] },
-  { id: 'UNREAD', label: 'Unread', sub: () => 'Across all mail', action: 'Mark promotions read', go: ['clean', { preset: 'promos-read' }] },
-  { id: 'CATEGORY_PROMOTIONS', label: 'Promotions', sub: unreadOf, action: 'Clear old promotions', go: ['clean', { preset: 'promos-old' }] },
-  { id: 'CATEGORY_SOCIAL', label: 'Social', sub: unreadOf, action: 'Clear old social', go: ['clean', { preset: 'social-old' }] },
-  { id: 'CATEGORY_UPDATES', label: 'Updates', sub: unreadOf, action: 'Archive stale updates', go: ['clean', { preset: 'updates-archive' }] },
-  { id: 'SPAM', label: 'Spam', sub: unreadOf, action: 'Empty Spam', go: ['clean', { preset: 'spam' }] },
-  { id: 'TRASH', label: 'Trash', sub: () => 'Deleted after 30 days', action: 'Empty Trash', go: ['clean', { preset: 'empty-trash' }] },
+  {
+    id: 'inbox', label: 'Inbox', labelId: 'INBOX', action: 'See who fills it', go: ['subscriptions', { scope: 'inbox' }],
+    figure: (l) => ({ value: l.threadsTotal, sub: unreadText(l.threadsUnread, l.threadsTotal) }),
+  },
+  {
+    id: 'unread', label: 'Unread', labelId: 'UNREAD', action: 'Mark promotions read', go: ['clean', { preset: 'promos-read' }],
+    figure: (l) => ({ value: l.threadsTotal, sub: 'All mail, archived included' }),
+  },
+  { id: 'promotions', label: 'Promotions', labelId: 'CATEGORY_PROMOTIONS', scoped: true, action: 'Clear old promotions', go: ['clean', { preset: 'promos-old' }] },
+  { id: 'social', label: 'Social', labelId: 'CATEGORY_SOCIAL', scoped: true, action: 'Clear old social', go: ['clean', { preset: 'social-old' }] },
+  { id: 'updates', label: 'Updates', labelId: 'CATEGORY_UPDATES', scoped: true, action: 'Archive stale updates', go: ['clean', { preset: 'updates-archive' }] },
+  {
+    id: 'purchases', label: 'Purchases', labelId: 'CATEGORY_PURCHASES', action: 'See who sends them', go: ['subscriptions'],
+    figure: (l) => ({ value: l.threadsTotal, sub: `${unreadText(l.threadsUnread, l.threadsTotal)} · all mail` }),
+  },
+  {
+    id: 'spam', label: 'Spam', labelId: 'SPAM', action: 'Empty Spam', go: ['clean', { preset: 'spam' }],
+    figure: (l) => ({ value: l.threadsTotal, sub: l.threadsTotal ? plural(l.messagesTotal, 'email') : 'Empty' }),
+  },
+  {
+    id: 'trash', label: 'Trash', labelId: 'TRASH', action: 'Empty Trash', go: ['clean', { preset: 'empty-trash' }],
+    figure: (l) => ({ value: l.threadsTotal, sub: `${plural(l.messagesTotal, 'email')} · deleted after 30 days` }),
+  },
 ];
 
 function Delta({ value }) {
@@ -29,7 +62,7 @@ function Delta({ value }) {
   );
 }
 
-function Kpi({ label, value, sub, action, delta, onClick, loading }) {
+function Kpi({ label, value, display, sub, action, delta, onClick, loading }) {
   if (loading) {
     return (
       <div className="kpi" aria-hidden="true">
@@ -43,7 +76,7 @@ function Kpi({ label, value, sub, action, delta, onClick, loading }) {
     <button type="button" className="kpi" onClick={onClick}>
       <span className="kpi-label">{label}</span>
       <span className="kpi-value">
-        {value == null ? '–' : fmtNumber(value)}
+        {display ?? (value == null ? '–' : fmtNumber(value))}
         <Delta value={delta} />
       </span>
       <span className="kpi-sub">{sub}</span>
@@ -79,8 +112,8 @@ function Reclaimable({ state, baseline, onRetry, goTo }) {
           <div className="reclaim-lead">
             <p className="reclaim-value">
               <span className="reclaim-num">
-                {data.exact ? '' : '≈ '}
                 {fmtNumber(data.count)}
+                {data.capped ? '+' : ''}
               </span>
               <span className="reclaim-unit">{data.count === 1 ? 'email' : 'emails'}</span>
               <Delta value={delta} />
@@ -102,15 +135,17 @@ function Reclaimable({ state, baseline, onRetry, goTo }) {
                   <button type="button" onClick={() => goTo('clean', { preset: p.preset })}>
                     <span>{p.label}</span>
                     <span className="reclaim-part-num">
-                      {p.exact ? '' : '≈ '}
                       {fmtNumber(p.count)}
+                      {p.capped ? '+' : ''}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-            {!data.exact && (
-              <p className="reclaim-note">Gmail estimates counts marked ≈. Preview in Quick clean gives the exact number.</p>
+            {data.capped && (
+              <p className="reclaim-note">
+                Counting stops at {fmtNumber(COUNT_CAP)} per line; a figure with + is higher. Preview in Quick clean gives the full number.
+              </p>
             )}
           </div>
         </div>
@@ -125,6 +160,8 @@ export default function Overview({ ctx }) {
   const [profile, setProfile] = useState(null);
   const [labels, setLabels] = useState(null);
   const [labelsError, setLabelsError] = useState(false);
+  // Inbox-only category counts: { data, done }. data stays null if the searches fail.
+  const [inbox, setInbox] = useState({ data: null, done: false });
   const [reclaim, setReclaim] = useState({ data: null, error: false });
   const [attempt, setAttempt] = useState(0);
 
@@ -145,19 +182,31 @@ export default function Overview({ ctx }) {
         ls = Object.fromEntries(LABELS.map((id, i) => [id, rest[i]]));
         setProfile(p);
         setLabels(ls);
-        saveKpis(
-          store,
-          uid,
-          Object.fromEntries(LABELS.filter((id) => ls[id]).map((id) => [id, ls[id].messagesTotal])),
-        );
+        const values = {};
+        for (const k of KPIS) if (!k.scoped && ls[k.labelId]) values[k.id] = k.figure(ls[k.labelId]).value;
+        saveKpis(store, uid, values);
       });
       if (!alive) return;
       if (!ok) {
         setLabelsError(true);
         return;
       }
-      // The estimate needs a dozen small searches, so it fills in after the counts.
+      // Both need a series of small searches, so they fill in after the folder counts.
       setReclaim((r) => ({ data: r.data, error: false }));
+      const inboxJob = inboxCategoryCounts(gmail, CATEGORIES.filter((id) => ls[id])).then(
+        (data) => {
+          if (!alive) return;
+          setInbox({ data, done: true });
+          const values = {};
+          for (const k of KPIS) if (k.scoped && data[k.labelId]) values[k.id] = data[k.labelId].total.count;
+          saveKpis(store, uid, values);
+        },
+        (e) => {
+          if (!alive) return;
+          console.error(e);
+          setInbox({ data: null, done: true });
+        },
+      );
       try {
         const data = await estimateReclaimable(gmail, {
           spam: ls.SPAM?.messagesTotal,
@@ -171,6 +220,7 @@ export default function Overview({ ctx }) {
         console.error(e);
         setReclaim({ data: null, error: true });
       }
+      await inboxJob;
     })();
     return () => {
       alive = false;
@@ -191,7 +241,9 @@ export default function Overview({ ctx }) {
           <h1>Your mailbox</h1>
           <p className="muted">
             {profile
-              ? `${profile.emailAddress} holds ${plural(profile.messagesTotal, 'email')}.`
+              ? `${profile.emailAddress} holds ${plural(profile.threadsTotal ?? profile.messagesTotal, profile.threadsTotal != null ? 'conversation' : 'email')}${
+                  profile.threadsTotal != null ? `, ${plural(profile.messagesTotal, 'email')} in all, counting Sent, Spam and Trash` : ''
+                }. The cards count conversations, as Gmail does.`
               : labelsError
                 ? 'Counts unavailable.'
                 : 'Reading your folders…'}{' '}
@@ -215,18 +267,22 @@ export default function Overview({ ctx }) {
       ) : (
         <div className="kpi-board">
           <Reclaimable state={reclaim} baseline={baseline} onRetry={retry} goTo={goTo} />
-          <section className="kpi-grid" aria-label="Folder counts" aria-busy={loading}>
+          <section className="kpi-grid" aria-label="Folder counts" aria-busy={loading || !inbox.done}>
             {KPIS.map((k) => {
-              const l = labels?.[k.id];
+              const l = labels?.[k.labelId];
+              if (!l && OPTIONAL.has(k.labelId)) return null;
+              const label = k.scoped ? `${k.label} in Inbox` : k.label;
+              const f = !l ? null : k.scoped ? categoryFigure(l, inbox.data?.[k.labelId]) : k.figure(l);
               return (
                 <Kpi
                   key={k.id}
-                  label={k.label}
-                  loading={loading}
-                  value={l?.messagesTotal}
-                  sub={l ? k.sub(l) : 'Not available'}
+                  label={label}
+                  loading={loading || (k.scoped && l && !inbox.done)}
+                  value={f?.value}
+                  display={f?.display}
+                  sub={f ? f.sub : 'Not available'}
                   action={k.action}
-                  delta={l ? kpiDelta(baseline, k.id, l.messagesTotal) : null}
+                  delta={f && (!k.scoped || inbox.data) ? kpiDelta(baseline, k.id, f.value) : null}
                   onClick={() => goTo(...k.go)}
                 />
               );

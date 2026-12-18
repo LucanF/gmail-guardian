@@ -179,7 +179,8 @@ export function createDemoGmail() {
       total++;
       if (m.labels.has('UNREAD')) unread++;
     }
-    return { messagesTotal: total, messagesUnread: unread };
+    // Every demo email is its own conversation, so thread and message counts agree.
+    return { messagesTotal: total, messagesUnread: unread, threadsTotal: total, threadsUnread: unread };
   };
 
   const headersOf = (m) => {
@@ -197,7 +198,7 @@ export function createDemoGmail() {
 
     async getProfile() {
       await wait(150);
-      return { emailAddress: 'demo@example.com', messagesTotal: messages.size };
+      return { emailAddress: 'demo@example.com', messagesTotal: messages.size, threadsTotal: messages.size };
     },
 
     async getLabel(id) {
@@ -233,8 +234,8 @@ export function createDemoGmail() {
       filters.delete(id);
     },
 
-    /** Same contract as the real client: an (here exact) count of matching messages. */
-    async estimate(q, { includeSpamTrash = false } = {}) {
+    /** Same contract as the real client: exact matches up to `cap` (each email is one conversation). */
+    async count(q, { cap = 5000, includeSpamTrash = false } = {}) {
       await wait(120);
       const match = compileQuery(q, userLabels);
       const wantsSpamTrash = includeSpamTrash || /\bin:(spam|trash)\b/i.test(q || '');
@@ -242,7 +243,7 @@ export function createDemoGmail() {
       for (const m of messages.values()) {
         if ((wantsSpamTrash || !(m.labels.has('SPAM') || m.labels.has('TRASH'))) && match(m)) n++;
       }
-      return n;
+      return { count: Math.min(n, cap), capped: n > cap };
     },
 
     /**
@@ -250,9 +251,20 @@ export function createDemoGmail() {
      * "since your last visit" changes. Made up from today's counts with fixed offsets.
      */
     previousVisitSnapshot() {
-      const offsets = { INBOX: -38, UNREAD: -21, CATEGORY_PROMOTIONS: -26, CATEGORY_SOCIAL: -9, CATEGORY_UPDATES: 4, SPAM: -11, TRASH: 7 };
+      const inboxOf = (cat) => compileQuery(`in:inbox category:${cat}`, userLabels);
+      const now = {
+        inbox: countLabel('INBOX').threadsTotal,
+        unread: countLabel('UNREAD').threadsTotal,
+        spam: countLabel('SPAM').threadsTotal,
+        trash: countLabel('TRASH').threadsTotal,
+      };
+      for (const cat of ['promotions', 'social', 'updates']) {
+        const match = inboxOf(cat);
+        now[cat] = [...messages.values()].filter((m) => !m.labels.has('SPAM') && !m.labels.has('TRASH') && match(m)).length;
+      }
+      const offsets = { inbox: -38, unread: -21, promotions: -26, social: -9, updates: 4, spam: -11, trash: 7 };
       const values = {};
-      for (const [id, d] of Object.entries(offsets)) values[id] = Math.max(0, countLabel(id).messagesTotal + d);
+      for (const [id, d] of Object.entries(offsets)) values[id] = Math.max(0, now[id] + d);
       values.unsubs = 0;
       const old = compileQuery('older_than:30d -is:starred', userLabels);
       let reclaimable = countLabel('SPAM').messagesTotal + countLabel('TRASH').messagesTotal;

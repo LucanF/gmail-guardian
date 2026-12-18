@@ -105,14 +105,28 @@ export function createGmail(getToken) {
     deleteFilter: (id) => request(`/settings/filters/${id}`, { method: 'DELETE' }),
 
     /**
-     * Gmail's own estimate of how many messages match a search (resultSizeEstimate).
-     * One cheap call; the number is approximate for large results.
+     * Exact number of messages (or, with `threads`, conversations) matching a search. It pages
+     * through ids only, 500 at a time, and stops at `cap`: then `capped` is true and the real
+     * figure is higher. resultSizeEstimate is not used because it can be far off.
      */
-    async estimate(q, { includeSpamTrash = false } = {}) {
-      const r = await request('/messages', {
-        query: { q, maxResults: 1, includeSpamTrash: includeSpamTrash || undefined, fields: 'resultSizeEstimate' },
-      });
-      return r?.resultSizeEstimate ?? 0;
+    async count(q, { threads = false, cap = 5000, includeSpamTrash = false } = {}) {
+      const key = threads ? 'threads' : 'messages';
+      let n = 0;
+      let pageToken;
+      do {
+        const r = await request(`/${key}`, {
+          query: {
+            q,
+            maxResults: 500,
+            pageToken,
+            includeSpamTrash: includeSpamTrash || undefined,
+            fields: `${key}/id,nextPageToken`,
+          },
+        });
+        n += r?.[key]?.length || 0;
+        pageToken = r?.nextPageToken;
+      } while (pageToken && n < cap);
+      return { count: Math.min(n, cap), capped: Boolean(pageToken) || n > cap };
     },
 
     /** Lists message ids for a Gmail search query, following pages up to `max`. */
