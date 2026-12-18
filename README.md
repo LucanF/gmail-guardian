@@ -6,6 +6,8 @@ It is a static React + Vite single-page app with **no backend**. Google sign-in 
 
 ![Subscriptions view](docs/subscriptions.png)
 
+**Live demo:** https://gmail-guardian.vercel.app/?demo
+
 **Try it without a Google account:** open the app with `?demo` (for example `http://localhost:5173/?demo`), or click *"Or try the demo with a sample mailbox"* on the sign-in page. Demo mode uses a made-up mailbox held in memory. It makes no Google or Gmail calls and nothing leaves the tab.
 
 ## Features
