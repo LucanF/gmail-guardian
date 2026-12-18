@@ -1,0 +1,23 @@
+{
+  "name": "gmail-guardian",
+  "version": "1.0.0",
+  "description": "Clean up Gmail: unsubscribe from newsletters, empty spam, clear old promotions",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && firebase deploy --only hosting"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  },
+  "private": true,
+  "type": "module"
+}

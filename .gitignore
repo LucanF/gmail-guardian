@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules
+dist
+
+# Environment files (real Firebase config lives in .env.local)
+.env
+.env.*
+!.env.example
+
+# Firebase CLI state and personal project alias (run `firebase use --add`)
+.firebase
+.firebaserc
+firebase-debug.log
+*-debug.log
+
+# OS / editor / archives
+.DS_Store
+*.zip
